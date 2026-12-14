@@ -1,0 +1,66 @@
+@import 'tailwindcss';
+
+@source '../views';
+@source '../js';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --color-navy: #00539f;
+    --color-navy-dark: #0a2e5c;
+    --color-navy-50: #e6f0fa;
+    --color-sky: #00a7de;
+    --color-sky-200: #b9ddf3;
+    --color-brand-orange: #ff6501;
+    --color-ground: #f3f6fa;
+}
+
+html,
+body {
+    background: var(--color-ground);
+    color: #0f172a;
+}
+
+/* Tableaux de données */
+.t {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 14px;
+}
+.t th,
+.t td {
+    padding: 12px 14px;
+    text-align: left;
+    vertical-align: middle;
+    border-top: 1px solid #f1f5f9;
+}
+.t thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-top: 0;
+}
+.t tfoot th,
+.t tfoot td {
+    background: #f8fafc;
+    font-weight: 800;
+    border-top: 2px solid #0a2e5c;
+}
+.t .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+@media print {
+    nav[aria-label='Navigation principale'],
+    header[data-app-header],
+    .no-print {
+        display: none !important;
+    }
+    body {
+        background: #fff;
+    }
+}
