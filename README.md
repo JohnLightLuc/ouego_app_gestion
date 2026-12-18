@@ -45,6 +45,14 @@ php artisan serve
 
 En développement, `composer run dev` lance le serveur PHP et Vite ensemble.
 
+## Démarrer à vide (saisie réelle)
+
+```bash
+php artisan migrate:fresh --seeder=StarterSeeder
+```
+
+Ce seeder crée seulement les 3 comptes ci-dessous, les marchandises, les types de frais et les jours fériés. La flotte, les clients, les carrières et les chantiers se saisissent dans **Référentiels**.
+
 ## Comptes de démonstration
 
 Tous les comptes ont le mot de passe `ouego2026`.
