@@ -28,7 +28,7 @@ class RevenueService
             $days = array_slice($days, 0, $dayLimit);
         }
 
-        $targets = TruckTarget::with('vehicle.driver', 'vehicle.breakdowns')->where('week_id', $week->id)->get()
+        $targets = TruckTarget::with('vehicle.driver', 'vehicle.breakdowns', 'vehicle.rentalClient')->where('week_id', $week->id)->get()
             ->sortBy(fn ($t) => $t->vehicle->plate)->values();
         $records = TruckDay::with('client')->where('week_id', $week->id)->get()
             ->keyBy(fn ($d) => $d->vehicle_id.'|'.$d->date->toDateString());
@@ -79,7 +79,8 @@ class RevenueService
                 ];
             }
 
-            $summary = RevenueMath::summarize($target->expected_amount, $recorded, $coefficients);
+            $rowCoefficients = $vehicle->isRental() ? RevenueMath::forRental($coefficients) : $coefficients;
+            $summary = RevenueMath::summarize($target->expected_amount, $recorded, $rowCoefficients);
             $received = $summary['realized'] + (int) ($vehicle->driver_id ? ($extraPayments[$vehicle->driver_id] ?? collect())->sum('amount') : 0);
 
             $rows[] = [
@@ -88,6 +89,11 @@ class RevenueService
                 'plate' => $vehicle->plate,
                 'driver_id' => $vehicle->driver_id,
                 'driver' => $vehicle->driver?->name,
+                'mode' => $vehicle->mode,
+                'rental_client_id' => $vehicle->rental_client_id,
+                'rental_client' => $vehicle->rentalClient?->name,
+                'rental_daily_rate' => $vehicle->rental_daily_rate,
+                'coefficients' => $rowCoefficients,
                 'expected' => $target->expected_amount,
                 'daily' => $summary['daily'],
                 'adjusted' => $summary['adjusted'],

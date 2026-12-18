@@ -26,7 +26,7 @@ return new class extends Migration
             $table->string('plate')->unique();
             $table->string('type');
             $table->string('capacity')->nullable();
-            // recette | appro
+            // recette | appro | location (voir 2026_12_18_000100)
             $table->string('mode', 10)->default('recette');
             $table->unsignedBigInteger('weekly_target')->nullable();
             $table->foreignId('driver_id')->nullable()->constrained()->nullOnDelete();

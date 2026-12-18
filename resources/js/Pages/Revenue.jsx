@@ -13,6 +13,11 @@ const CELL_TONE = {
 };
 const RATE_CLASS = { green: 'text-green-700', orange: 'text-orange-700', red: 'text-red-700' };
 
+const isRental = (row) => row.mode === 'location';
+/** Montant d'une journée : tarif du contrat pour un véhicule en location, objectif journalier sinon. */
+const dayRate = (row) => (isRental(row) && row.rental_daily_rate ? row.rental_daily_rate : row.daily);
+const defaultAmount = (row, status) => (status === 'T' ? dayRate(row) : status === 'D' ? Math.round(dayRate(row) / 2) : 0);
+
 export default function Revenue({ week, grid, statuses, paymentModes, clients }) {
     const [editing, setEditing] = useState(null);
     if (!week) {
@@ -43,7 +48,7 @@ export default function Revenue({ week, grid, statuses, paymentModes, clients })
                     <div className="flex flex-wrap gap-2 text-xs">
                         {Object.entries(statuses).map(([k, v]) => (
                             <span key={k} className={cx('rounded-md border px-2 py-1 font-semibold', CELL_TONE[k])}>
-                                {k} · {v} ({coefficients[k]})
+                                {k} · {v} ({coefficients[k]}{k === 'P' && coefficients.P !== 0 && rows.some(isRental) ? ' · 0 en location' : ''})
                             </span>
                         ))}
                     </div>
@@ -72,6 +77,11 @@ export default function Revenue({ week, grid, statuses, paymentModes, clients })
                                     <div className="flex flex-col">
                                         <span className="font-bold">{r.plate}</span>
                                         <span className="text-xs text-slate-600">{r.driver ?? '—'}</span>
+                                        {isRental(r) && (
+                                            <span className="text-xs font-semibold text-navy">
+                                                Location · {r.rental_client ?? '—'} · {F(r.rental_daily_rate)} / j
+                                            </span>
+                                        )}
                                     </div>
                                 </th>
                                 <td className="num">
@@ -155,9 +165,9 @@ function CellModal({ editing, onClose, week, statuses, paymentModes, clients }) 
                 vehicle_id: row.vehicle_id,
                 date: cell.date,
                 status,
-                amount: cell.amount ?? (status === 'T' ? row.daily : status === 'D' ? Math.round(row.daily / 2) : 0),
+                amount: cell.amount ?? defaultAmount(row, status),
                 payment_mode: cell.payment_mode ?? paymentModes[0],
-                client_id: cell.client_id ?? '',
+                client_id: cell.client_id ?? (isRental(row) ? (row.rental_client_id ?? '') : ''),
                 note: '',
             });
             form.clearErrors();
@@ -172,7 +182,7 @@ function CellModal({ editing, onClose, week, statuses, paymentModes, clients }) 
             open
             onClose={onClose}
             title={`${row.plate} · ${dateFr(cell.date, true)}`}
-            subtitle={`${row.driver ?? 'Sans chauffeur'} · objectif journalier ${F(row.daily)}${cell.holiday ? ` · férié : ${cell.holiday}` : ''}`}
+            subtitle={`${row.driver ?? 'Sans chauffeur'} · ${isRental(row) ? `location ${row.rental_client ?? ''} · ${F(dayRate(row))} / jour selon le contrat` : `objectif journalier ${F(row.daily)}`}${cell.holiday ? ` · férié : ${cell.holiday}` : ''}`}
             footer={
                 <>
                     {cell.status && (
@@ -194,7 +204,7 @@ function CellModal({ editing, onClose, week, statuses, paymentModes, clients }) 
                 <legend className="mb-1.5 text-[13px] font-semibold text-slate-600">Statut du jour</legend>
                 <div className="grid grid-cols-5 gap-1.5">
                     {Object.entries(statuses).map(([k, v]) => (
-                        <button key={k} type="button" aria-pressed={form.data.status === k} onClick={() => form.setData({ ...form.data, status: k, amount: k === 'T' ? row.daily : k === 'D' ? Math.round(row.daily / 2) : 0 })} className={cx('flex min-h-14 flex-col items-center justify-center rounded-xl border text-xs', form.data.status === k ? 'border-navy bg-navy text-white' : CELL_TONE[k])}>
+                        <button key={k} type="button" aria-pressed={form.data.status === k} onClick={() => form.setData({ ...form.data, status: k, amount: defaultAmount(row, k) })} className={cx('flex min-h-14 flex-col items-center justify-center rounded-xl border text-xs', form.data.status === k ? 'border-navy bg-navy text-white' : CELL_TONE[k])}>
                             <strong className="text-base">{k}</strong>
                             {v}
                         </button>
@@ -203,7 +213,7 @@ function CellModal({ editing, onClose, week, statuses, paymentModes, clients }) 
             </fieldset>
             {!noPayment && (
                 <div className="grid grid-cols-2 gap-3">
-                    <Field label="Montant versé" htmlFor="c-a" error={form.errors.amount}>
+                    <Field label={isRental(row) ? 'Montant de location du jour' : 'Montant versé'} htmlFor="c-a" error={form.errors.amount}>
                         <MoneyInput id="c-a" value={form.data.amount} onChange={(v) => form.setData('amount', v)} />
                     </Field>
                     <Field label="Mode de versement" htmlFor="c-m">

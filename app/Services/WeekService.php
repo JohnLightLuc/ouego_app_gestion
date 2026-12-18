@@ -94,10 +94,10 @@ class WeekService
                 }
             }
 
-            foreach (Vehicle::active()->where('mode', 'recette')->get() as $vehicle) {
+            foreach (Vehicle::active()->whereIn('mode', Vehicle::REVENUE_MODES)->get() as $vehicle) {
                 $week->targets()->create([
                     'vehicle_id' => $vehicle->id,
-                    'expected_amount' => $vehicle->weekly_target ?? Settings::get('default_weekly_target', $start),
+                    'expected_amount' => $vehicle->weeklyExpected($start),
                 ]);
             }
 

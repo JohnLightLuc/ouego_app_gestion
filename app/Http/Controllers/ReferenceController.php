@@ -10,6 +10,7 @@ use App\Models\Quarry;
 use App\Models\RouteTemplate;
 use App\Models\Site;
 use App\Models\Vehicle;
+use App\Models\Week;
 use App\Services\WeekService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -36,9 +37,10 @@ class ReferenceController extends Controller
 
         return Inertia::render('References', [
             'tab' => $request->query('tab', 'vehicles'),
-            'vehicles' => Vehicle::with('driver')->orderBy('plate')->get()->map(fn (Vehicle $v) => [
+            'vehicles' => Vehicle::with('driver', 'rentalClient')->orderBy('plate')->get()->map(fn (Vehicle $v) => [
                 'id' => $v->id, 'plate' => $v->plate, 'type' => $v->type, 'capacity' => $v->capacity, 'mode' => $v->mode,
-                'weekly_target' => $v->weekly_target, 'driver_id' => $v->driver_id, 'driver' => $v->driver?->name, 'status' => $v->status,
+                'weekly_target' => $v->weekly_target, 'rental_client_id' => $v->rental_client_id, 'rental_client' => $v->rentalClient?->name,
+                'rental_daily_rate' => $v->rental_daily_rate, 'driver_id' => $v->driver_id, 'driver' => $v->driver?->name, 'status' => $v->status,
                 'inspection_due_on' => $v->inspection_due_on?->toDateString(), 'insurance_due_on' => $v->insurance_due_on?->toDateString(),
                 'inspection_alert' => $soon($v->inspection_due_on), 'insurance_alert' => $soon($v->insurance_due_on),
                 'archived' => (bool) $v->archived_at,
@@ -71,8 +73,11 @@ class ReferenceController extends Controller
             return $this->saveRoute($request);
         }
         $class = $this->model($type);
-        $data = $request->validate($this->rules($type));
+        $data = $this->clean($type, $request->validate($this->rules($type)));
         $model = $class::create($data);
+        if ($model instanceof Vehicle) {
+            $this->syncOpenTargets($model);
+        }
 
         return $this->done('Élément ajouté au référentiel.')->with('created_id', $model->id);
     }
@@ -84,7 +89,10 @@ class ReferenceController extends Controller
         }
         $class = $this->model($type);
         $model = $class::findOrFail($id);
-        $model->update($request->validate($this->rules($type, $id)));
+        $model->update($this->clean($type, $request->validate($this->rules($type, $id))));
+        if ($model instanceof Vehicle) {
+            $this->syncOpenTargets($model);
+        }
 
         return $this->done('Élément mis à jour.');
     }
@@ -117,6 +125,8 @@ class ReferenceController extends Controller
                 'capacity' => ['nullable', 'string', 'max:40'],
                 'mode' => ['required', Rule::in(array_keys(Vehicle::MODES))],
                 'weekly_target' => ['nullable', 'integer', 'min:0'],
+                'rental_client_id' => ['nullable', 'required_if:mode,location', Rule::exists('clients', 'id')],
+                'rental_daily_rate' => ['nullable', 'required_if:mode,location', 'integer', 'min:1'],
                 'driver_id' => ['nullable', Rule::exists('drivers', 'id')],
                 'status' => ['required', Rule::in(array_keys(Vehicle::STATUSES))],
                 'inspection_due_on' => ['nullable', 'date'],
@@ -159,6 +169,39 @@ class ReferenceController extends Controller
                 'default_amount' => ['nullable', 'integer', 'min:0'],
             ],
         };
+    }
+
+    /** Le contrat de location n'a de sens qu'en mode location ; l'objectif hebdomadaire, qu'en mode recette. */
+    private function clean(string $type, array $data): array
+    {
+        if ($type !== 'vehicles') {
+            return $data;
+        }
+        if ($data['mode'] !== 'location') {
+            $data['rental_client_id'] = null;
+            $data['rental_daily_rate'] = null;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Les semaines non clôturées suivent le véhicule : il entre dans la grille des recettes s'il y manquait,
+     * et un véhicule en location prend l'attendu de son contrat (tarif journalier × 6).
+     */
+    private function syncOpenTargets(Vehicle $vehicle): void
+    {
+        if ($vehicle->archived_at || ! in_array($vehicle->mode, Vehicle::REVENUE_MODES, true)) {
+            return;
+        }
+        $weeks = Week::where('status', '!=', 'cloturee')->whereDate('ends_on', '>=', CarbonImmutable::today()->toDateString())->get();
+        foreach ($weeks as $week) {
+            $target = $week->targets()->firstOrNew(['vehicle_id' => $vehicle->id]);
+            if (! $target->exists || $vehicle->isRental()) {
+                $target->expected_amount = $vehicle->weeklyExpected($week->starts_on);
+                $target->save();
+            }
+        }
     }
 
     private function saveRoute(Request $request, ?int $id = null)

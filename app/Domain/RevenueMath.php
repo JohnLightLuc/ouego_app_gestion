@@ -5,7 +5,7 @@ namespace App\Domain;
 use InvalidArgumentException;
 
 /**
- * Recettes des camions en mode « recette » (RG-17, RG-18).
+ * Recettes des camions en mode « recette » ou « location » (RG-17, RG-18).
  * Statuts journaliers : T journée, D demi-journée, P panne, A affecté à un client, F jour férié.
  */
 final class RevenueMath
@@ -15,6 +15,12 @@ final class RevenueMath
     public const DEFAULT_COEFFICIENTS = ['T' => 1.0, 'D' => 0.5, 'P' => 1.0, 'A' => 0.0, 'F' => 0.0];
 
     public const WORKING_DAYS = 6;
+
+    /** Véhicule en location : un jour de panne n'est pas facturé au client, il ne compte donc pas dans l'attendu. */
+    public static function forRental(array $coefficients): array
+    {
+        return ['P' => 0.0] + $coefficients;
+    }
 
     public static function dailyTarget(int $expected, int $workingDays = self::WORKING_DAYS): float
     {

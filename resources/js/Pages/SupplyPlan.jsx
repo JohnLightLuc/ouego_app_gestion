@@ -162,7 +162,7 @@ function Calendar({ days, vehicles, trips, onOpen }) {
                                 <div className="flex flex-col">
                                     <span className="font-bold">{v.plate}</span>
                                     <span className="text-xs text-slate-600">
-                                        {v.driver ?? '—'} · {v.mode === 'appro' ? 'appro' : 'recette'}
+                                        {v.driver ?? '—'} · {v.mode}
                                     </span>
                                 </div>
                             </th>
@@ -352,7 +352,7 @@ function AddTrips({ open, initial, onClose, week, days, vehicles, options }) {
                     >
                         {vehicles.map((v) => (
                             <option key={v.id} value={v.id}>
-                                {v.plate} · {v.mode === 'appro' ? 'appro' : 'recette'}
+                                {v.plate} · {v.mode}
                                 {v.unavailable.includes(form.data.date) ? ' · en panne ce jour' : ''}
                             </option>
                         ))}

@@ -31,7 +31,7 @@ function config(enums, data) {
                 ['Type · capacité', (r) => `${r.type}${r.capacity ? ` · ${r.capacity}` : ''}`],
                 ['Mode', (r) => enums.vehicleModes[r.mode]],
                 ['Chauffeur', (r) => r.driver ?? '—'],
-                ['Objectif hebdo', (r) => (r.weekly_target ? F(r.weekly_target) : '—'), 'num'],
+                ['Objectif hebdo · location', (r) => (r.mode === 'location' ? `${F(r.rental_daily_rate)} / jour · ${r.rental_client ?? '—'}` : r.weekly_target ? F(r.weekly_target) : '—'), 'num'],
                 ['Visite technique', (r) => due(r.inspection_due_on, r.inspection_alert)],
                 ['Assurance', (r) => due(r.insurance_due_on, r.insurance_alert)],
                 ['État', (r) => <Pill tone={r.status === 'available' ? 'green' : r.status === 'broken' ? 'red' : 'gray'}>{enums.vehicleStatuses[r.status]}</Pill>],
@@ -41,7 +41,9 @@ function config(enums, data) {
                 ['type', 'Type (ex. : Benne 10 roues)'],
                 ['capacity', 'Capacité'],
                 ['mode', 'Mode d’exploitation', 'select', opts(enums.vehicleModes)],
-                ['weekly_target', 'Objectif de recette hebdomadaire', 'money'],
+                ['weekly_target', 'Objectif de recette hebdomadaire', 'money', null, (d) => d.mode === 'recette'],
+                ['rental_client_id', 'Client du contrat de location', 'select', [['', 'Choisir…'], ...clients], (d) => d.mode === 'location'],
+                ['rental_daily_rate', 'Montant journalier de location (selon le contrat)', 'money', null, (d) => d.mode === 'location'],
                 ['driver_id', 'Chauffeur titulaire', 'select', [['', '—'], ...drivers]],
                 ['status', 'État', 'select', opts(enums.vehicleStatuses)],
                 ['inspection_due_on', 'Prochaine visite technique', 'date'],
@@ -293,7 +295,8 @@ function RefForm({ type, cfg, row, onClose }) {
             }
         >
             <form id="ref-form" onSubmit={submit} className="flex flex-col gap-3">
-                {cfg.fields.map(([key, label, kind, options]) => {
+                {cfg.fields.map(([key, label, kind, options, show]) => {
+                    if (show && !show(form.data)) return null;
                     const id = `rf-${key}`;
                     if (kind === 'checkbox') {
                         return (
