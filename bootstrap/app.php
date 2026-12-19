@@ -15,6 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Railway (et tout hébergeur derrière un reverse proxy) termine le TLS en amont :
+        // faire confiance aux en-têtes X-Forwarded-* pour générer des URLs en https.
+        $middleware->trustProxies(at: '*');
+
         $middleware->web(append: [
             IdleTimeout::class,
             HandleInertiaRequests::class,
